@@ -78,3 +78,20 @@ The Pi uses its bearer token on these routes:
 - `GET /api/device/commands` to poll for pending pings.
 - `POST /api/device/commands/<id>/result` with `{"ok":true}` after an ESP32 reply
   or `{"ok":false}` after a serial failure. The API expires pings after 60 seconds.
+
+## Camera and gestures on the website
+
+The signed-in dashboard requests a Raspberry Pi snapshot about once per second when **Show preview** is active. The Pi runs the existing face and gesture overlays and sends an annotated image over HTTPS with the existing device credential. The dashboard displays the face count and Open palm or Closed fist. The server replaces the most recent image and hides stale frames. A preview request expires after 20 seconds without renewal, and the Pi stops capture and clears the stale image on its next idle poll. Use the preview only in an area where participants agree to be shown.
+
+Install on the Pi from the production branch, in the repository root. This reuses the agent environment file already on the Pi. Make sure its URL points to the deployment running this branch's backend. The Pi user needs OpenCV, MediaPipe, the gesture model and access to the C270. Stop any older local preview that is using the camera before testing. If MediaPipe is in a virtual environment, set the corresponding absolute Python path in the unit's ExecStart.
+
+```sh
+sudo install -d /opt/orbi
+sudo install -m 644 device/pi/live_camera.py device/pi/publish_vision.py /opt/orbi/
+sudo install -m 644 device/pi/orbi-vision.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now orbi-vision
+journalctl -u orbi-vision -n 20 --no-pager
+```
+
+The website defaults to face detection. For an opt-in named-face demo, add `--enrollments /absolute/pi/path` to the vision unit's ExecStart, then reload and restart the service. Use the private enrollment folders and OpenCV LBPH setup in a private directory: one folder per consenting person, with one face in each sample. The Pi Python environment must include OpenCV's face module. Matched names become visible to signed-in viewers through the annotated preview, so enable that option only for consenting participants.

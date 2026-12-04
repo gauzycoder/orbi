@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Vision from "./vision";
 
 const clock = value => value ? new Date(value).toLocaleTimeString() : "—";
 
@@ -13,6 +14,7 @@ function Device({ name, connection, status }) {
 }
 
 export default function Dashboard() {
+  const [showCamera, setShowCamera] = useState(false);
   const [password, setPassword] = useState("");
   const [credential, setCredential] = useState("");
   const [status, setStatus] = useState(null);
@@ -27,6 +29,8 @@ export default function Dashboard() {
     if (!response.ok) throw new Error(body.error ?? "Request failed");
     return body;
   }, []);
+
+  const visionRequest = useCallback((path, method) => request(path, credential, method), [request, credential]);
 
   useEffect(() => {
     if (!credential) return;
@@ -72,7 +76,7 @@ export default function Dashboard() {
 
   return <main>
     <header><div className="brand">ORBI</div>{credential && <button className="quiet" onClick={() => {
-      setCredential(""); setStatus(null); setError("");
+      setCredential(""); setStatus(null); setError(""); setShowCamera(false);
     }}>Sign out</button>}</header>
     <h1>Device dashboard</h1>
     {!status ? <form onSubmit={signIn}>
@@ -84,6 +88,15 @@ export default function Dashboard() {
       <section className="devices" aria-label="Device status">
         <Device name="Raspberry Pi" connection="Cloud connection" status={status.pi} />
         <Device name="ESP32" connection="USB serial via Raspberry Pi" status={status.esp32} />
+      </section>
+      <section className="commands" aria-labelledby="vision-heading">
+        <div className="section-title"><h2 id="vision-heading">Live camera</h2>
+          <button onClick={() => setShowCamera(value => !value)}>
+            {showCamera ? "Close preview" : "Show preview"}
+          </button>
+        </div>
+        {showCamera ? <Vision request={visionRequest} /> :
+          <p>View the Raspberry Pi camera with face and hand-gesture overlays.</p>}
       </section>
       <section className="commands">
         <div className="section-title"><h2>Connection test</h2>

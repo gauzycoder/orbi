@@ -1,0 +1,16 @@
+[Unit]
+Description=ORBI authenticated website vision
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=alliance
+SupplementaryGroups=video
+EnvironmentFile=/etc/orbi-agent.env
+ExecStart=/usr/bin/python3 -u /opt/orbi/live_camera.py --device auto --faces --gesture-model <auto> --publish
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
