@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Vision from "./vision";
 
 const clock = value => value ? new Date(value).toLocaleTimeString() : "—";
 
@@ -121,10 +122,8 @@ export default function Dashboard() {
           <button onClick={() => setShowCamera(value => !value)}>
             {showCamera ? "Close preview" : "Show preview"}
           </button></div>
-        {showCamera && <iframe className="camera-preview" title="Private ORBI camera"
-          src="http://localhost:8081" sandbox="" />}
-        <p>Start the Pi viewer and SSH tunnel on this computer to see the camera and gesture overlays.</p>
-        <a href="http://localhost:8081" target="_blank" rel="noopener noreferrer">Open viewer in a new tab</a>
+        {showCamera && <Vision request={request} />}
+        {!showCamera && <p>Show the Raspberry Pi camera with face and hand-gesture overlays.</p>}
       </section>
       {status && <section className="commands">
         <div className="section-title"><h2>Connection test</h2>

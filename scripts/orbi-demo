@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python312="${ORBI_MAC_PYTHON:-/Library/Frameworks/Python.framework/Versions/3.12/bin/python3}"
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    exec "$python312" scripts/orbi_demo.py --help
+fi
+if [[ $# -eq 0 ]]; then
+    read -r -p 'Pi IP address: ' pi_ip
+    set -- "alliance@$pi_ip"
+fi
+demo_venv="${ORBI_DEMO_VENV:-$HOME/.orbi-demo-venv}"
+if [[ ! -x "$demo_venv/bin/python" ]]; then
+    "$python312" -m venv "$demo_venv"
+fi
+if ! "$demo_venv/bin/python" -c 'import pocketsphinx' 2>/dev/null; then
+    "$demo_venv/bin/python" -m pip install 'pocketsphinx==5.0.4'
+fi
+exec "$demo_venv/bin/python" scripts/orbi_demo.py "$@"

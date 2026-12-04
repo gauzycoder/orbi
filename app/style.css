@@ -31,3 +31,5 @@ input { width: 100%; background: #101416; border: 1px solid #647471; color: inhe
 .camera-preview { display: block; width: 100%; height: min(60vh, 540px); border: 1px solid #313b3a; border-radius: 8px; margin-top: 16px; background: #101416; }
 a { color: #a9eed1; }
 a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid #a9eed1; outline-offset: 3px; }
+.vision-image { height: auto; aspect-ratio: 4 / 3; max-height: 540px; object-fit: contain; }
+.vision-results { display: flex; gap: 12px 24px; flex-wrap: wrap; }
