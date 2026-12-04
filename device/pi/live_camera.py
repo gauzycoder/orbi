@@ -83,7 +83,9 @@ def make_overlay(cv2, args, listening):
         frame_number += 1
         gesture = None
         if gestures:
-            gesture_frame = cv2.resize(frame, (320, 240), interpolation=cv2.INTER_AREA) if args.demo else frame
+            gesture_frame = frame
+            if args.demo or args.publish:
+                gesture_frame = cv2.resize(frame, (320, 240), interpolation=cv2.INTER_AREA)
             rgb = cv2.cvtColor(gesture_frame, cv2.COLOR_BGR2RGB)
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             last_ms = max(last_ms + 1, monotonic_ns() // 1_000_000)

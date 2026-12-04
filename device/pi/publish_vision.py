@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
+UPLOAD_INTERVAL = 0.5
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         # The device credential is scoped to the configured HTTPS origin.
@@ -42,17 +45,18 @@ def publish(cv2, open_camera, draw):
                         sleep(3)
                         continue
                     camera = open_camera()
+                    next_upload = 0.0
                     requested = True
                 ok, frame = camera.read()
                 if not ok:
                     raise RuntimeError("C270 stopped producing frames")
                 result = draw(frame)
                 if monotonic() >= next_upload:
-                    preview = cv2.resize(frame, (480, 360), interpolation=cv2.INTER_AREA)
-                    encoded, jpeg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 62])
+                    next_upload = monotonic() + UPLOAD_INTERVAL
+                    preview = cv2.resize(frame, (400, 300), interpolation=cv2.INTER_AREA)
+                    encoded, jpeg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 65])
                     if encoded and jpeg.nbytes <= 90_000:
                         requested = request({**result, "jpeg": base64.b64encode(jpeg).decode("ascii")})
-                        next_upload = monotonic() + 1
                     if not requested:
                         camera.release()
                         camera = None

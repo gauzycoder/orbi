@@ -21,14 +21,14 @@ export default function Vision({ request }) {
         }
         const result = await request("vision");
         if (!active) return;
-        setFrame(result.frame);
+        setFrame(current => current?.at === result.frame?.at ? current : result.frame);
         setError("");
       } catch (failure) {
         if (!active) return;
         setFrame(null);
         setError(failure.message);
       } finally {
-        if (active) timer = setTimeout(refresh, 1100);
+        if (active) timer = setTimeout(refresh, 550);
       }
     }
     refresh();
