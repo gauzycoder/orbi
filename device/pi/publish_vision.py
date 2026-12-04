@@ -1,5 +1,6 @@
 """Upload the latest annotated camera image while the team dashboard requests it."""
 
+from concurrent.futures import ThreadPoolExecutor
 import base64
 import json
 import os
@@ -35,38 +36,53 @@ def publish(cv2, open_camera, draw):
             return json.load(response)["requested"]
 
     camera = None
+    upload = None
     next_upload = 0.0
-    requested = False
-    try:
-        while True:
-            try:
-                if not requested:
-                    if not request():
-                        sleep(3)
-                        continue
-                    camera = open_camera()
-                    next_upload = 0.0
-                    requested = True
-                ok, frame = camera.read()
-                if not ok:
-                    raise RuntimeError("C270 stopped producing frames")
-                result = draw(frame)
-                if monotonic() >= next_upload:
-                    next_upload = monotonic() + UPLOAD_INTERVAL
-                    preview = cv2.resize(frame, (400, 300), interpolation=cv2.INTER_AREA)
-                    encoded, jpeg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 65])
-                    if encoded and jpeg.nbytes <= 90_000:
-                        requested = request({**result, "jpeg": base64.b64encode(jpeg).decode("ascii")})
-                    if not requested:
+    with ThreadPoolExecutor(max_workers=1) as sender:
+        try:
+            while True:
+                try:
+                    if upload is not None and upload.done():
+                        requested = upload.result()
+                        upload = None
+                        if not requested:
+                            camera.release()
+                            camera = None
+
+                    if camera is None:
+                        if not request():
+                            sleep(3)
+                            continue
+                        camera = open_camera()
+                        next_upload = 0.0
+
+                    # Keep reading while HTTPS is busy. Submit only the newest
+                    # frame, with at most one upload in flight and no backlog.
+                    ok, frame = camera.read()
+                    if not ok:
+                        raise RuntimeError("C270 stopped producing frames")
+                    result = draw(frame)
+                    if upload is None and monotonic() >= next_upload:
+                        next_upload = monotonic() + UPLOAD_INTERVAL
+                        preview = cv2.resize(frame, (400, 300), interpolation=cv2.INTER_AREA)
+                        encoded, jpeg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 65])
+                        if encoded and jpeg.nbytes <= 90_000:
+                            upload = sender.submit(request, {
+                                **result, "jpeg": base64.b64encode(jpeg).decode("ascii"),
+                            })
+                except (OSError, RuntimeError, ValueError) as error:
+                    print(f"Vision service: {error}. Retrying in 4 seconds.", flush=True)
+                    if camera is not None:
                         camera.release()
                         camera = None
-            except (OSError, RuntimeError, ValueError) as error:
-                print(f"Vision service: {error}. Retrying in 4 seconds.", flush=True)
-                if camera is not None:
-                    camera.release()
-                    camera = None
-                requested = False
-                sleep(4)
-    finally:
-        if camera is not None:
-            camera.release()
+                    if upload is not None:
+                        # Drain the failed or in-flight request before polling again.
+                        try:
+                            upload.result()
+                        except (OSError, RuntimeError, ValueError):
+                            pass
+                        upload = None
+                    sleep(4)
+        finally:
+            if camera is not None:
+                camera.release()
